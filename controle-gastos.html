@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Controle de Gastos</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+  <main class="container py-5">
+    <div class="row justify-content-center">
+      <div class="col-12 col-lg-10">
+        <header class="mb-4">
+          <h1 class="display-6 fw-bold">Controle de Gastos</h1>
+          <p class="text-secondary mb-0">Acompanhe seus gastos e mantenha o orçamento sob controle.</p>
+        </header>
+
+        <section class="card shadow-sm border-0 mb-4" aria-labelledby="titulo-formulario">
+          <div class="card-body p-4">
+            <h2 id="titulo-formulario" class="h4 mb-3">Novo gasto</h2>
+            <form id="formulario" novalidate>
+              <div class="row g-3">
+                <div class="col-12 col-md-6">
+                  <label for="descricao" class="form-label">Descrição</label>
+                  <input type="text" class="form-control" id="descricao" required>
+                  <div class="invalid-feedback">Informe a descrição do gasto.</div>
+                </div>
+                <div class="col-12 col-md-6">
+                  <label for="valor" class="form-label">Valor</label>
+                  <div class="input-group">
+                    <span class="input-group-text">R$</span>
+                    <input type="number" class="form-control" id="valor" min="0" step="0.01" required>
+                    <div class="invalid-feedback">Informe um valor maior ou igual a zero.</div>
+                  </div>
+                </div>
+                <div class="col-12 col-md-4">
+                  <label for="categoria" class="form-label">Categoria</label>
+                  <select class="form-select" id="categoria" required>
+                    <option value="">Selecione...</option>
+                    <option value="Alim.">Alim.</option>
+                    <option value="Transp.">Transp.</option>
+                    <option value="Lazer">Lazer</option>
+                    <option value="Contas">Contas</option>
+                    <option value="Outros">Outros</option>
+                  </select>
+                  <div class="invalid-feedback">Selecione uma categoria.</div>
+                </div>
+                <div class="col-12 col-md-4">
+                  <label for="data" class="form-label">Data <span class="text-secondary">(opcional)</span></label>
+                  <input type="date" class="form-control" id="data">
+                </div>
+                <div class="col-12 col-md-4 d-flex align-items-end">
+                  <button type="submit" class="btn btn-primary w-100">Salvar Gasto</button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <section class="row g-3 mb-4" aria-label="Resumo do orçamento">
+          <div class="col-12 col-md-6">
+            <div class="card shadow-sm border-0 h-100">
+              <div class="card-body">
+                <p class="text-secondary mb-1">Total geral gasto</p>
+                <p id="totalGeral" class="h2 mb-0">R$ 0,00</p>
+              </div>
+            </div>
+          </div>
+          <div class="col-12 col-md-6">
+            <div class="card shadow-sm border-0 h-100">
+              <div class="card-body">
+                <p class="text-secondary mb-1">Situação do orçamento</p>
+                <p id="situacaoOrcamento" class="h5 text-success mb-0">✅ Dentro do orçamento</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card shadow-sm border-0" aria-labelledby="titulo-lista">
+          <div class="card-body p-4">
+            <div class="row align-items-end g-3 mb-3">
+              <div class="col-12 col-md-6">
+                <h2 id="titulo-lista" class="h4 mb-0">Gastos registrados</h2>
+              </div>
+              <div class="col-12 col-md-6">
+                <label for="filtroCategoria" class="form-label">Filtrar por categoria</label>
+                <select class="form-select" id="filtroCategoria">
+                  <option value="">Todas as categorias</option>
+                  <option value="Alim.">Alim.</option>
+                  <option value="Transp.">Transp.</option>
+                  <option value="Lazer">Lazer</option>
+                  <option value="Contas">Contas</option>
+                  <option value="Outros">Outros</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="table-responsive">
+              <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th scope="col">Descrição</th>
+                    <th scope="col">Valor</th>
+                    <th scope="col">Categoria</th>
+                    <th scope="col">Data</th>
+                    <th scope="col" class="text-end">Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="tabelaGastos"></tbody>
+              </table>
+            </div>
+            <div id="totaisCategorias" class="border-top mt-4 pt-3"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // Estado e referências principais da aplicação.
+    const orcamentoLimite = 1000;
+    const listaGastos = [];
+    const formulario = document.getElementById('formulario');
+    const descricao = document.getElementById('descricao');
+    const valor = document.getElementById('valor');
+    const categoria = document.getElementById('categoria');
+    const data = document.getElementById('data');
+    const filtroCategoria = document.getElementById('filtroCategoria');
+    const tabelaGastos = document.getElementById('tabelaGastos');
+    const totalGeral = document.getElementById('totalGeral');
+    const situacaoOrcamento = document.getElementById('situacaoOrcamento');
+    const totaisCategorias = document.getElementById('totaisCategorias');
+
+    function formatarMoeda(valorNumerico) {
+      return valorNumerico.toLocaleString('pt-BR', {
+        style: 'currency',
+        currency: 'BRL'
+      });
+    }
+
+    function validarOrcamento(total) {
+      if (total <= orcamentoLimite) {
+        return '✅ Dentro do orçamento';
+      }
+      return '⚠️ Orçamento estourado';
+    }
+
+    function limparErros() {
+      descricao.classList.remove('is-invalid');
+      valor.classList.remove('is-invalid');
+      categoria.classList.remove('is-invalid');
+    }
+
+    function validarFormulario() {
+      limparErros();
+      let formularioValido = true;
+      const valorNumerico = Number(valor.value);
+
+      if (descricao.value.trim() === '') {
+        descricao.classList.add('is-invalid');
+        formularioValido = false;
+      }
+      if (valor.value === '' || Number.isNaN(valorNumerico) || valorNumerico < 0) {
+        valor.classList.add('is-invalid');
+        formularioValido = false;
+      }
+      if (categoria.value === '') {
+        categoria.classList.add('is-invalid');
+        formularioValido = false;
+      }
+
+      return formularioValido;
+    }
+
+    function atualizarResumo() {
+      const total = listaGastos.reduce(function (soma, gasto) {
+        return soma + gasto.valor;
+      }, 0);
+
+      totalGeral.innerHTML = formatarMoeda(total);
+      situacaoOrcamento.innerHTML = validarOrcamento(total);
+      situacaoOrcamento.classList.remove('text-success', 'text-danger');
+      situacaoOrcamento.classList.add(total <= orcamentoLimite ? 'text-success' : 'text-danger');
+    }
+
+    function atualizarTotaisPorCategoria() {
+      const totais = {};
+      listaGastos.forEach(function (gasto) {
+        if (totais[gasto.categoria] === undefined) {
+          totais[gasto.categoria] = 0;
+        }
+        totais[gasto.categoria] += gasto.valor;
+      });
+
+      totaisCategorias.innerHTML = '<h3 class="h6 mb-3">Total por categoria</h3>';
+      const listaTotais = document.createElement('div');
+      listaTotais.classList.add('row', 'row-cols-1', 'row-cols-sm-2', 'row-cols-lg-5', 'g-2');
+
+      const categorias = ['Alim.', 'Transp.', 'Lazer', 'Contas', 'Outros'];
+      categorias.forEach(function (nomeCategoria) {
+        const coluna = document.createElement('div');
+        const totalCategoria = totais[nomeCategoria] || 0;
+        coluna.innerHTML = '<div class="small text-secondary">' + nomeCategoria + '</div><strong>' + formatarMoeda(totalCategoria) + '</strong>';
+        listaTotais.appendChild(coluna);
+      });
+      totaisCategorias.appendChild(listaTotais);
+    }
+
+    function removerGasto(indice) {
+      listaGastos.splice(indice, 1);
+      desenharTabela();
+    }
+
+    function desenharTabela() {
+      tabelaGastos.innerHTML = '';
+      const categoriaSelecionada = filtroCategoria.value;
+
+      listaGastos.forEach(function (gasto, indice) {
+        if (categoriaSelecionada !== '' && gasto.categoria !== categoriaSelecionada) {
+          return;
+        }
+
+        const linha = document.createElement('tr');
+        const colunaDescricao = document.createElement('td');
+        const colunaValor = document.createElement('td');
+        const colunaCategoria = document.createElement('td');
+        const colunaData = document.createElement('td');
+        const colunaAcoes = document.createElement('td');
+        const botaoRemover = document.createElement('button');
+
+        colunaDescricao.innerHTML = gasto.descricao;
+        colunaValor.innerHTML = formatarMoeda(gasto.valor);
+        colunaCategoria.innerHTML = gasto.categoria;
+        colunaData.innerHTML = gasto.data || '-';
+        botaoRemover.type = 'button';
+        botaoRemover.classList.add('btn', 'btn-outline-danger', 'btn-sm');
+        botaoRemover.innerHTML = 'Remover';
+        botaoRemover.addEventListener('click', function () {
+          removerGasto(indice);
+        });
+        colunaAcoes.classList.add('text-end');
+        colunaAcoes.appendChild(botaoRemover);
+
+        linha.appendChild(colunaDescricao);
+        linha.appendChild(colunaValor);
+        linha.appendChild(colunaCategoria);
+        linha.appendChild(colunaData);
+        linha.appendChild(colunaAcoes);
+        tabelaGastos.appendChild(linha);
+      });
+
+      atualizarResumo();
+      atualizarTotaisPorCategoria();
+    }
+
+    formulario.addEventListener('submit', function (evento) {
+      evento.preventDefault();
+      if (!validarFormulario()) {
+        return;
+      }
+
+      listaGastos.push({
+        descricao: descricao.value.trim(),
+        valor: Number(valor.value),
+        categoria: categoria.value,
+        data: data.value
+      });
+      formulario.reset();
+      desenharTabela();
+    });
+
+    filtroCategoria.addEventListener('change', function () {
+      desenharTabela();
+    });
+
+    desenharTabela();
+  </script>
+</body>
+</html>
